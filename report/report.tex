@@ -1,0 +1,217 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{pgfplots}
+\usepackage{hyperref}
+\pgfplotsset{compat=1.18}
+
+\title{Reducing Real-World Assignment and Facility Placement Problems}
+
+\author{\IEEEauthorblockN{Sridhar Kumar and Daen P Khan}
+\IEEEauthorblockA{Algorithms and Optimization}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This report studies two real-world optimization problems. The first assigns students to course sections and is reduced to maximum flow. The second places emergency facilities to cover neighborhoods and is formulated as Set Cover, an NP-Hard problem. A greedy heuristic is implemented for the second problem. Both algorithms are implemented in C++17 and evaluated on deterministic generated inputs.
+\end{abstract}
+
+\section{Introduction}
+Many practical planning problems can be represented using standard graph and set abstractions. This project examines a capacity-constrained student-to-course assignment problem and a limited-budget emergency facility placement problem. The first problem admits an exact polynomial-time solution through a reduction to Network Flow. The second is computationally intractable in general, so a greedy heuristic is used.
+
+\section{Student-to-Course Assignment}
+University registration systems require students to search for classes, satisfy eligibility requirements, and enroll in available sections~\cite{cudenverregistration}. University enrollment policies also explicitly manage section enrollment and classroom capacity~\cite{sdborcapacity}. We model this setting as follows: let $S$ be a set of students, $C$ a set of course sections, and $E\subseteq S\times C$ the eligibility relation. Each student may receive at most one course, and course $c_j$ has capacity $b_j$. The objective is to maximize the number of assignments.
+
+\subsection{Reduction Construction}
+We reduce the assignment instance to a maximum-flow instance. Create a source $s$, a sink $t$, one vertex for each student, and one vertex for each course section. Add an edge from $s$ to every student with capacity one. For every eligibility pair $(s_i,c_j)\in E$, add an edge from student $s_i$ to course $c_j$ with capacity one. Finally, add an edge from each course $c_j$ to $t$ with capacity $b_j$. A unit of flow through a student-course edge represents one assignment.
+
+The construction has $|S|+|C|+2$ vertices. If $|E|$ is the number of eligibility pairs, it has $|S|+|E|+|C|$ forward edges, so it can be generated in linear time in the input representation.
+
+\subsection{Correctness Proof}
+\textbf{Lemma 1.} Every valid assignment of size $q$ produces a feasible flow of value $q$.
+
+For each assigned pair $(s_i,c_j)$, send one unit along $s\rightarrow s_i\rightarrow c_j\rightarrow t$. The source-to-student capacity of one enforces the rule that each student receives at most one course. Eligibility edges exist only for permitted assignments, and the capacity $b_j$ on $c_j\rightarrow t$ enforces each course capacity. Flow conservation holds at every student and course vertex. Therefore, the resulting flow is feasible and has value $q$.
+
+\textbf{Lemma 2.} Every integral flow of value $q$ produces a valid assignment of size $q$.
+
+All capacities in the network are integers, so a maximum flow has an integral optimum. For every student-course edge carrying one unit of flow, assign that student to that course. A student cannot appear in two selected pairs because the edge from $s$ to that student has capacity one. The selected pair is eligible because the corresponding edge exists, and no course receives more than $b_j$ assignments because of its edge to $t$. Thus, the recovered assignments are valid and have size $q$.
+
+\textbf{Theorem.} The maximum number of valid assignments equals the maximum flow value.
+
+Lemma 1 shows that the maximum flow is at least the optimum assignment value. Lemma 2 shows that the optimum assignment value is at least the maximum flow value. Therefore, the two values are equal, and the reduction is correct.
+
+Construction takes $O(|S|+|C|+|E|)$ time and space. The implementation uses Dinic's algorithm with the general bound $O(V^2E)$, following standard maximum-flow analysis~\cite{cormen2009}.
+
+\subsection{Algorithm}
+\begin{lstlisting}[basicstyle=\footnotesize\ttfamily,caption={Student-to-course assignment algorithm}]
+StudentCourseAssignment(S, C, E, capacity):
+    create source s and sink t
+    create one vertex for every student and course
+    for each student u in S:
+        add edge(s, u, 1)
+    for each eligible pair (u, v) in E:
+        add edge(u, v, 1)
+    for each course v in C:
+        add edge(v, t, capacity[v])
+
+    flow <- DinicMaximumFlow(network, s, t)
+    for each student-course edge (u, v):
+        if its final flow is 1:
+            output assignment (u, v)
+    return flow and all recovered assignments
+\end{lstlisting}
+
+The flow-network construction is linear in the input representation. Dinic's algorithm computes the maximum flow, and the final residual capacities identify the selected student-course edges.
+
+\section{Emergency Facility Placement}
+Emergency planning is explicitly organized around whole-community coordination and local planning, including evacuation and shelter considerations~\cite{femaplanning}. FEMA's Resilience Analysis and Planning Tool also combines community population, infrastructure, and hazard data for local planning~\cite{femarapt}. We therefore model a facility-placement setting in which $U$ is the set of neighborhoods and each possible facility $F_i$ covers a subset of $U$. The decision version asks whether at most $k$ facilities cover all neighborhoods. This is exactly the Set Cover decision problem under a change of interpretation.
+
+\subsection{Reduction Construction}
+Given a Set Cover instance $(U,\mathcal{F},k)$, create one possible facility for each set in $\mathcal{F}$ and let that facility cover exactly the neighborhoods corresponding to the elements in the set. Keep the same budget $k$. This is an identity transformation in the underlying set representation.
+
+\subsection{Correctness Proof}
+\textbf{Lemma 3.} If a Set Cover instance has a cover of at most $k$ sets, the corresponding facility instance can cover all neighborhoods using at most $k$ facilities.
+
+Select the facilities corresponding to the sets in the cover. Every element of $U$ belongs to one of the selected sets, so every corresponding neighborhood is covered. The number of selected facilities is at most $k$.
+
+\textbf{Lemma 4.} If the facility instance can cover all neighborhoods using at most $k$ facilities, the corresponding Set Cover instance has a cover of at most $k$ sets.
+
+Select the sets corresponding to the chosen facilities. Every neighborhood is covered, so every element of $U$ belongs to at least one selected set. The number of selected sets is at most $k$.
+
+\textbf{Theorem.} Emergency facility placement is NP-Hard.
+
+Lemmas 3 and 4 establish that the Set Cover instance is a yes-instance exactly when the facility-placement instance is a yes-instance. The transformation copies the universe, subsets, and budget and therefore takes polynomial time. Since Set Cover is NP-Complete, the facility-placement decision problem is NP-Hard, and its optimization version is NP-Hard as well.
+
+The implemented heuristic repeatedly selects the unselected facility covering the largest number of currently uncovered neighborhoods. It stops after $k$ selections or when no additional coverage is possible. This is the standard greedy strategy for Set Cover~\cite{chvatal1979}. If $L$ is the number of facility-neighborhood incidences, its running time is $O(\min(k,m)L)$ for $m$ facilities and its space usage is $O(n+m+L)$.
+
+\subsection{Algorithm}
+\begin{lstlisting}[basicstyle=\footnotesize\ttfamily,caption={Greedy emergency facility placement}]
+GreedyFacilityPlacement(U, facilities, k):
+    covered <- empty set; selected <- empty set
+    while |selected| < k and covered != U:
+        choose unselected F maximizing |F - covered|
+        if no such F or |F - covered| = 0: break
+        add F to selected
+        covered <- covered union F
+    return selected and covered
+\end{lstlisting}
+
+If the returned covered set is not $U$, the instance cannot be fully covered by the selected facilities under the available budget or facility collection.
+
+\section{Implementation}
+Both algorithms are implemented in standard C++17 without external libraries. The maximum-flow implementation uses adjacency lists and Dinic's algorithm, then inspects the residual graph to recover and print each student-course assignment. The facility-placement implementation uses vectors and a boolean coverage array. Input identifiers are one-based, while internal C++ indices are zero-based.
+
+\section{Experimental Evaluation}
+The benchmark uses a fixed random seed, five repetitions per input size, and sizes $100$, $200$, $400$, $800$, and $1200$. The measured averages are shown in Table~\ref{tab:timings}. The benchmark output is stored in the repository as \texttt{benchmark\_results.csv}.
+
+\begin{table}[!t]
+\centering
+\caption{Average execution time in milliseconds.}
+\label{tab:timings}
+\begin{tabular}{r r r r}
+\toprule
+Size & Flow & Greedy & Flow result\\
+\midrule
+100 & 0.0000 & 0.0000 & 100\\
+200 & 0.3988 & 0.2016 & 200\\
+400 & 1.2036 & 0.4002 & 400\\
+800 & 2.7988 & 1.1988 & 800\\
+1200 & 6.8008 & 2.9978 & 1200\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=\linewidth,
+    height=5.2cm,
+    xlabel={Input size},
+    ylabel={Average time (ms)},
+    legend style={font=\footnotesize, at={(0.5,-0.25)}, anchor=north},
+    grid=major]
+\addplot coordinates {(100,0) (200,0.3988) (400,1.2036) (800,2.7988) (1200,6.8008)};
+\addlegendentry{Dinic maximum flow}
+\addplot coordinates {(100,0) (200,0.2016) (400,0.4002) (800,1.1988) (1200,2.9978)};
+\addlegendentry{Greedy Set Cover}
+\end{axis}
+\end{tikzpicture}
+\caption{Measured runtime growth on generated inputs.}
+\label{fig:runtime}
+\end{figure}
+
+The results show increasing runtime as the generated instances grow. The flow algorithm has higher measured cost on the larger instances, while the greedy algorithm remains faster for these inputs. The first-size timings round to zero at the displayed precision; this reflects the small workload rather than zero computational cost.
+
+\section{Limitations}
+The benchmark uses synthetic instances with fixed eligibility and coverage probabilities, so the results are not intended to represent a specific university or public-health deployment. Execution times also depend on hardware, compiler optimization, and system load. The greedy facility-placement algorithm is a heuristic and is not guaranteed to find an optimal solution. Future experiments could vary input density, course capacities, facility budgets, and the distribution of neighborhood coverage.
+
+\section{Conclusion}
+The student-course assignment problem can be solved exactly by reducing it to maximum flow. Emergency facility placement is equivalent to Set Cover and is NP-Hard, motivating a greedy approximation. The C++17 implementations and deterministic benchmark provide a foundation for comparing the theoretical and observed behavior of both approaches.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\appendices
+\section{Code and Tool-Use Disclosure}
+The repository contains the C++ source files used for the algorithms and benchmark. The complete prompt log is reproduced verbatim in the next appendix section. All mathematical claims, code, benchmark results, and citations must be independently checked by the authors.
+
+\section{Complete Prompt Log}
+\textbf{Project 2 Prompt Log}
+\begin{itemize}
+    \item \textbf{Used prompts:} prompts that actually appeared in the project-development conversation.
+\end{itemize}
+
+\textbf{Used Prompts}
+
+\medskip\noindent\textbf{Project instructions}\par
+\begin{quote}\small
+\textbf{Verify the Network Flow proof}
+
+Review the student-to-course reduction to maximum flow. Check the construction, both directions of the correctness proof, the integrality argument, and the polynomial construction-time analysis. Identify any incorrect or missing claims without rewriting the proof yet.
+\end{quote}
+
+\medskip\noindent\textbf{Verify the NP-Hardness proof}\par
+\begin{quote}\small
+Review the emergency facility placement reduction from Set Cover. Check whether the transformation is stated in the correct direction for proving NP-Hardness, whether the yes-instance equivalence is complete, and whether the optimization and decision versions are distinguished correctly.
+\end{quote}
+
+\medskip\noindent\textbf{Review the greedy heuristic}\par
+\begin{quote}\small
+Review the greedy emergency facility-placement algorithm. Check tie handling, infeasible instances, duplicate neighborhood identifiers, budget limits, output validity, and running-time analysis. Suggest tests for every issue found.
+\end{quote}
+
+\medskip\noindent\textbf{Review the C++ implementation}\par
+\begin{quote}\small
+Review the C++17 student-course max-flow implementation for residual-edge indexing errors, incorrect flow recovery, invalid input handling, integer-capacity issues, and edge cases. Return findings grouped by severity and include a minimal test case for each bug.
+\end{quote}
+
+\medskip\noindent\textbf{Validate the benchmark}\par
+\begin{quote}\small
+Review the benchmark harness and benchmark\_results.csv. Check whether the benchmark measures the actual algorithm implementations, uses deterministic inputs, avoids compiler optimization eliminating work, reports enough input parameters, and provides evidence for the stated theoretical trends.
+\end{quote}
+
+
+\subsection*{Tool and Result Log}
+The following records the tools used during project development and the resulting artifacts. Prompts without a recorded execution result remain marked as suggested or unverified.
+
+\begin{itemize}
+    \item \textbf{\texttt{view\_image}:} Read the JPEG project instructions; created \texttt{PROJECT\_INSTRUCTIONS.md}.
+    \item \textbf{\texttt{apply\_patch}:} Created and updated Markdown planning files, C++ source files, tests, LaTeX sources, and the prompt log.
+    \item \textbf{\texttt{g++}:} Compiled the C++17 implementations and benchmark successfully.
+    \item \textbf{Edge-case tests:} Checked assignment capacity, no eligibility, multiple options, and infeasible facility coverage; all documented expected results passed.
+    \item \textbf{C++ benchmark harness:} Measured runtime on deterministic generated inputs and created \texttt{benchmark\_results.csv} using seed \texttt{20261124} and five repetitions per size.
+    \item \textbf{\texttt{pdflatex}/\texttt{bibtex}:} Built \texttt{report/report.pdf} with the bibliography and appendices.
+    \item \textbf{\texttt{pdftoppm}/image inspection:} Checked the report columns, table, graph, proofs, prompt appendix, and runtime-code appendix.
+    \item \textbf{Firecrawl web search:} Found authoritative sources for the real-world application settings and added them to \texttt{report/references.bib}.
+\end{itemize}
+
+\section{Runtime-Validation Code}
+The benchmark source used to generate the timing data is included below.
+
+\lstinputlisting[language=C++,basicstyle=\footnotesize\ttfamily,breaklines=true,columns=fullflexible]{../src/benchmark.cpp}
+
+\end{document}

@@ -1,0 +1,11 @@
+algorithm,size,average_ms,result
+dinic_max_flow,100,0,100
+greedy_set_cover,100,0,100
+dinic_max_flow,200,0.3988,200
+greedy_set_cover,200,0.2016,200
+dinic_max_flow,400,1.2036,400
+greedy_set_cover,400,0.4002,400
+dinic_max_flow,800,2.7988,800
+greedy_set_cover,800,1.1988,800
+dinic_max_flow,1200,6.8008,1200
+greedy_set_cover,1200,2.9978,1200
