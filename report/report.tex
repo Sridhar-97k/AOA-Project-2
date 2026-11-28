@@ -4,7 +4,7 @@
 \usepackage{booktabs}
 \usepackage{listings}
 \usepackage{pgfplots}
-\usepackage{hyperref}
+\usepackage[hidelinks]{hyperref}
 \pgfplotsset{compat=1.18}
 
 \title{Reducing Real-World Assignment and Facility Placement Problems}
@@ -104,8 +104,30 @@ If the returned covered set is not $U$, the instance cannot be fully covered by 
 \section{Implementation}
 Both algorithms are implemented in standard C++17 without external libraries. The maximum-flow implementation uses adjacency lists and Dinic's algorithm, then inspects the residual graph to recover and print each student-course assignment. The facility-placement implementation uses vectors and a boolean coverage array. Input identifiers are one-based, while internal C++ indices are zero-based.
 
+\subsection{Correctness Testing}
+The command-line implementations were checked with focused edge cases in addition to the sample inputs. The tests verify both objective values and important feasibility behaviors.
+
+\begin{table}[!t]
+\centering
+\caption{Edge-case test results.}
+\label{tab:tests}
+\begin{tabular}{p{0.37\linewidth}c p{0.38\linewidth}}
+\toprule
+Test & Result & Behavior checked\\
+\midrule
+Capacity limit & 1 assignment & Course capacity prevents extra assignments\\
+No eligibility & 0 assignments & Students remain unassigned\\
+Multiple options & 3 assignments & Eligible students are assigned within capacities\\
+Infeasible facility coverage & 3/4 covered & Greedy algorithm reports incomplete coverage\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For every recovered assignment, the max-flow program prints a student-course pair or `Unassigned'. The facility program reports both the selected facilities and whether all neighborhoods were covered. The complete test inputs and expected outcomes are included in the repository under \texttt{tests/}.
+
 \section{Experimental Evaluation}
-The benchmark uses a fixed random seed, five repetitions per input size, and sizes $100$, $200$, $400$, $800$, and $1200$. The measured averages are shown in Table~\ref{tab:timings}. The benchmark output is stored in the repository as \texttt{benchmark\_results.csv}.
+\subsection{Experimental Setup}
+The benchmark uses a fixed random seed of $20261124$, five repetitions per input size, and sizes $100$, $200$, $400$, $800$, and $1200$. For each size, the flow instance uses the same number of students and courses, course capacity 8, and independent eligibility probability 0.12. The facility instance uses the same number of neighborhoods and facilities, independent coverage probability 0.18, and a facility budget equal to one quarter of the instance size. Instance generation occurs before timing; the measured interval contains only the algorithm execution. The benchmark was compiled with C++17 and GCC 6.3.0 (MinGW.org GCC-6.3.0-1) using optimization level `-O2'. Processor and memory details were not recorded, so the timings should be interpreted as a reproducible comparison within the development environment rather than hardware-independent constants. The measured averages are shown in Table~\ref{tab:timings}. The benchmark output is stored in the repository as \texttt{benchmark\_results.csv}.
 
 \begin{table}[!t]
 \centering
@@ -144,7 +166,8 @@ Size & Flow & Greedy & Flow result\\
 \label{fig:runtime}
 \end{figure}
 
-The results show increasing runtime as the generated instances grow. The flow algorithm has higher measured cost on the larger instances, while the greedy algorithm remains faster for these inputs. The first-size timings round to zero at the displayed precision; this reflects the small workload rather than zero computational cost.
+\subsection{Results and Interpretation}
+The results show increasing runtime as the generated instances grow. The flow algorithm has higher measured cost on the larger instances, while the greedy algorithm remains faster for these inputs. This is consistent with the larger graph-processing workload of the flow construction and the repeated facility scans performed by the greedy method. The first-size timings round to zero at the displayed precision; this reflects the small workload rather than zero computational cost. The figure supports the predicted qualitative growth trend, but it does not establish an asymptotic bound by itself; the theoretical analyses and the experimental results should be interpreted together.
 
 \section{Limitations}
 The benchmark uses synthetic instances with fixed eligibility and coverage probabilities, so the results are not intended to represent a specific university or public-health deployment. Execution times also depend on hardware, compiler optimization, and system load. The greedy facility-placement algorithm is a heuristic and is not guaranteed to find an optimal solution. Future experiments could vary input density, course capacities, facility budgets, and the distribution of neighborhood coverage.
@@ -161,9 +184,6 @@ The repository contains the C++ source files used for the algorithms and benchma
 
 \section{Complete Prompt Log}
 \textbf{Project 2 Prompt Log}
-\begin{itemize}
-    \item \textbf{Used prompts:} prompts that actually appeared in the project-development conversation.
-\end{itemize}
 
 \textbf{Used Prompts}
 
@@ -208,6 +228,13 @@ The following records the tools used during project development and the resultin
     \item \textbf{\texttt{pdftoppm}/image inspection:} Checked the report columns, table, graph, proofs, prompt appendix, and runtime-code appendix.
     \item \textbf{Firecrawl web search:} Found authoritative sources for the real-world application settings and added them to \texttt{report/references.bib}.
 \end{itemize}
+
+\section{Code Availability}
+The implementation, tests, benchmark harness, benchmark results, LaTeX source, and generated report are available in the project repository:
+
+\begin{center}
+\href{https://github.com/Sridhar-97k/AOA-Project-2}{\texttt{github.com/Sridhar-97k/AOA-Project-2}}
+\end{center}
 
 \section{Runtime-Validation Code}
 The benchmark source used to generate the timing data is included below.
